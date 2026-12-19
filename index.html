@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkLift | 시험지 색펜 필기 지우기 · Remove colored ink from worksheets</title>
+<meta name="description" content="빨간 채점과 파란 필기를 지워 시험지를 다시 풀어보세요. Free, private worksheet cleaner for red and blue pen marks.">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 5vw;color:#152f30;background:#f8f8f2;font:16px/1.55 Arial,'Malgun Gothic',sans-serif;word-break:keep-all}header,main,footer{max-width:1120px;margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:85px;border-bottom:1px solid #d4dcd5}b{font-size:26px;letter-spacing:-1px}i{display:inline-block;width:29px;height:21px;background:linear-gradient(90deg,#ff856a 45%,#194644 45%);transform:skew(-26deg);border-radius:4px;margin:0 11px 0 5px}
+main{display:grid;grid-template-columns:1fr 1.38fr;gap:6%;align-items:center;padding:55px 0}h1{font-size:clamp(37px,4vw,60px);line-height:1.12;letter-spacing:-.055em;margin:18px 0}strong,a{color:#12685c}strong{font:700 12px monospace;letter-spacing:1.4px}p,small,footer{color:#526462}button,select{cursor:pointer;background:white;color:inherit;border:1px solid #cad6cf;border-radius:12px;font:600 15px inherit;font-family:inherit;font-weight:bold;padding:12px 16px}button:hover,a:hover{opacity:.77}#pick,#save{font-size:16px;padding:16px;width:100%}#pick{background:#125c52;color:white;margin:14px 0 6px}small{display:block}aside{padding:22px 0;border-block:1px solid #d4dcd5;margin:26px 0 16px}input{width:100%;accent-color:#12685c;margin:14px 0 6px}article{min-width:0;background:#e1ece6;border-radius:26px;padding:22px}figure{margin:18px 0;background:radial-gradient(#bfcec6 1px,transparent 1px) 0 0/14px 14px;display:grid;place-items:center;padding:12px 0}canvas{max-width:94%;max-height:55vh;box-shadow:0 6px 18px #133a3420;cursor:zoom-in}canvas:fullscreen{object-fit:contain;background:white}#tag{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#toggle{flex:none}footer{border-top:1px solid #d4dcd5;padding:24px 0;font-size:14px;flex-wrap:wrap}#pages{display:none}#status{color:#a43a22}
+@media(max-width:800px){main{display:block;padding:24px 0}header{height:64px}article{margin-top:20px;padding:14px}aside{margin:14px 0;padding:12px 0}h1{margin:10px 0}p{margin:8px 0}}
+@media print{body{padding:0;background:white}header,main,footer{display:none}#pages{display:block}#pages img{width:100%;height:95vh;object-fit:contain;display:block;break-after:page}#pages img:last-child{break-after:auto}}
+</style>
+<header><b><i></i>InkLift<!--edition--></b><button id="lang"></button></header>
+<main><section><strong>WORKSHEET CLEANER</strong>
+<h1 data-en="A fresh copy for another try.">풀었던 시험지,<br>다시 풀어볼까?</h1>
+<p data-en="Fade colored pen marks on black print. Your photos stay in this browser.">검은 글씨로 인쇄된 시험지에서 색펜 자국을 지워요. 사진은 내 기기에서만 처리됩니다.</p>
+<input id="files" hidden type="file" accept="image/jpeg,image/png,image/webp">
+<button id="pick" data-en="＋ Choose a photo">＋ 시험지 사진 선택</button>
+<small>JPG · PNG · WebP &nbsp; / &nbsp; 3200 px max</small>
+<aside><div class="row"><label for="strength" data-en="Ink removal">색펜 제거 강도</label><output id="value"></output></div>
+<input id="strength" type="range" min="0" max="100" value="60">
+<small data-en="Colored diagrams may disappear too. Pencil, black ink and covered text cannot be reliably separated. Check before printing.">컬러 도표도 지워질 수 있어요. 연필과 검은 펜은 남고, 덮인 글자는 복원하기 어려워요. 인쇄 전에 확인하세요.</small></aside>
+<div id="status" role="status"></div>
+<!--offer--><a href="https://buymeacoffee.com/donghwa707e" data-en="Support InkLift ↗">개발자 후원하기 ↗</a><!--end-->
+</section>
+<article><div class="row"><span id="tag"></span><button id="toggle"></button></div>
+<figure><canvas id="view" width="900" height="960"></canvas></figure>
+<button id="save" data-en="↓ Save clean PNG">↓ 정리한 PNG 저장</button>
+</article></main>
+<footer><span data-en="Tap the preview to enlarge it.">미리보기를 누르면 크게 볼 수 있어요.</span><button id="share" data-en="Copy tool link">도구 링크 복사</button></footer>
+<div id="pages"></div>
+<script>
+const $=id=>document.getElementById(id), c=$('view'), ctx=c.getContext('2d',{willReadFrequently:true})
+let en=!navigator.language.startsWith('ko'), original=true, source, photos=[], index=0
+const tr=(ko,eng)=>en?eng:ko
+function sample(){
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,900,960)
+ ctx.fillStyle='#202526';ctx.font='bold 27px Arial';ctx.fillText('MATH   /   PRACTICE                                           01',65,83)
+ ctx.fillRect(65,116,770,4)
+ for(const [j,q] of ['3x + 12 = 27','2(x − 3) = 18','5x − 7 = 3x + 9'].entries()){
+  const y=212+j*255
+  ctx.font='bold 34px Arial';ctx.fillText('0'+(j+1),65,y)
+  ctx.font='44px Georgia';ctx.fillText(q,180,y)
+  ctx.fillRect(65,y+140,770,1)
+ }
+ ctx.lineWidth=7;ctx.lineCap='round'
+ for(let j=0;j<3;j++){
+  ctx.save();ctx.translate(0,212+j*255);ctx.strokeStyle='#ec4345';ctx.beginPath()
+  if(j===2){ctx.moveTo(47,-48);ctx.lineTo(125,21);ctx.moveTo(117,-55);ctx.lineTo(50,25)}
+  else ctx.ellipse(87,-13,52,44,-.48,0,Math.PI*2)
+  ctx.stroke();ctx.translate(460,91);ctx.rotate(-.09);ctx.font='italic 56px "Segoe Print", cursive';ctx.fillStyle='#2658cf';ctx.fillText(['x = 5','x = 12','x = 4'][j],0,0);ctx.restore()
+ }
+ source=ctx.getImageData(0,0,c.width,c.height)
+}
+function clean(src,level){
+ const result=new ImageData(src.width,src.height),d=result.data,s=src.data
+ for(let i=0;i<s.length;i+=4){
+  const hi=Math.max(s[i],s[i+1],s[i+2]),lo=Math.min(s[i],s[i+1],s[i+2])
+  const color=Math.max(0,hi-lo-(31-level*.25))
+  const gray=(hi+lo)*.5
+  const v=(gray-128)*1.32+147+color*(1+level*.14)
+  d[i]=d[i+1]=d[i+2]=v;d[i+3]=255
+ }
+ return result
+}
+function draw(){
+ $('value').value=$('strength').value+'%'
+ $('toggle').textContent=original?tr('필기 지우기','Remove ink'):tr('원본 보기','View original')
+ $('tag').textContent=(photos.length?(index+1)+' / '+photos.length:tr('예시','Sample'))+' · '+(original?tr('원본','Original'):tr('결과','Cleaned'))
+ ctx.putImageData(original?source:clean(source,+$('strength').value),0,0)
+}
+function translate(){
+ document.documentElement.lang=en?'en':'ko'
+ for(const el of document.querySelectorAll('[data-en]')){
+  el.dataset.ko??=el.innerHTML;el.innerHTML=en?el.dataset.en:el.dataset.ko
+ }
+ $('lang').textContent=tr('English','한국어');draw()
+}
+$('lang').onclick=()=>{en=!en;translate()}
+$('pick').onclick=()=>$('files').click()
+$('toggle').onclick=()=>{original=!original;draw()}
+$('strength').oninput=()=>{original=false;draw()}
+c.onclick=()=>document.fullscreenElement?document.exitFullscreen():c.requestFullscreen?.()
+async function read(file){
+ const img=await createImageBitmap(file), scale=Math.min(1,3200/Math.max(img.width,img.height))
+ const temp=document.createElement('canvas'),g=temp.getContext('2d')
+ temp.width=Math.max(1,Math.round(img.width*scale));temp.height=Math.max(1,Math.round(img.height*scale))
+ g.fillStyle='white';g.fillRect(0,0,temp.width,temp.height);g.drawImage(img,0,0,temp.width,temp.height);img.close()
+ return g.getImageData(0,0,temp.width,temp.height)
+}
+async function show(list,n){
+ $('status').textContent=''
+ try{
+  const data=await read(list[n])
+  source=data;c.width=data.width;c.height=data.height;photos=list;index=n;original=false;draw()
+ }catch{$('status').textContent=tr('읽을 수 없는 사진입니다.','Cannot read photo.')+' '+list[n].name}
+}
+$('files').onchange=e=>{
+ const list=Array.from(e.target.files);e.target.value=''
+ if(list.length)show(list,0)
+}
+$('save').onclick=()=>{
+ original=false;draw()
+ c.toBlob(blob=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='InkLift-'+(index+1)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ })
+}
+$('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('share').textContent=tr('복사 완료','Copied')}catch{prompt('URL',location.href)}}
+sample();translate()
+</script></html>
